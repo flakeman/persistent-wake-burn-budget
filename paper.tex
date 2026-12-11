@@ -1,0 +1,110 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{hyperref}
+\usepackage{verbatim}
+
+\title{Persistent Wake Burn Budget}
+\author{Vladimir Kulanov}
+\date{}
+
+\newtheorem{theorem}{Theorem}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We formalize a discrete budget implication for selected persistent features. If the number of selected features does not exceed the number of available cells, and the cost of all cells at a uniform per-cell rate fits within a budget, then the cost of the selected features fits within that budget. The result is proved in Lean 4 using monotonicity of natural-number multiplication and transitivity of the natural-number order. It is a conditional arithmetic statement, not a model of wake dynamics or an empirical estimate of maneuver costs.
+\end{abstract}
+
+\section{Introduction \& Motivation}
+
+A planning argument may first bound the number of selected persistent features by the number of cells available to support them, then bound the cost of those cells by a maneuver budget. When each counted item is charged the same nonnegative cost, these two bounds imply a bound on the selected features' cost. Formalizing this implication isolates the arithmetic step from any physical or operational assumptions needed to establish its premises.
+
+The name ``Persistent Wake Burn Budget'' identifies the intended setting of the argument. The theorem itself makes no claim about how long a feature persists, whether a cell is physically realizable, or how a maneuver's cost is measured. Those questions belong to the construction and validation of a model supplying the theorem's hypotheses.
+
+\section{Mathematical Model \& Definitions}
+
+Let $p,c,k,B\in\mathbb{N}$, where $p$ is the number of selected persistent features, $c$ is the number of available cells, $k$ is a uniform cost per counted item, and $B$ is the maneuver budget. Define the modeled feature cost and cell cost by
+\[
+C_{\mathrm{feature}}=pk,
+\qquad
+C_{\mathrm{cell}}=ck.
+\]
+The model assumes
+\[
+p\leq c
+\qquad\text{and}\qquad
+ck\leq B.
+\]
+Because $k$ is a natural number, it is nonnegative. No assumption that $k$ is strictly positive is required.
+
+These definitions are accounting conventions: multiplication represents a uniform cost charged once per counted feature or cell. In particular, the theorem does not establish that a particular physical process has uniform cost $k$.
+
+\section{Main Theorem \& Proof Sketch}
+
+\begin{theorem}[Feature cost fits the budget]
+For all $p,c,k,B\in\mathbb{N}$, if $p\leq c$ and $ck\leq B$, then $pk\leq B$.
+\end{theorem}
+
+\begin{proof}
+Multiplication by a nonnegative natural number preserves order. Thus $p\leq c$ implies $pk\leq ck$. Combining this inequality with $ck\leq B$ by transitivity gives $pk\leq B$.
+\end{proof}
+
+This establishes a bound, not an equality or an optimal allocation. The proof uses no properties of the counted objects beyond the two stated inequalities and their common multiplier $k$.
+
+\section{Formalization Architecture in Lean 4}
+
+The formalization consists of one theorem in the namespace \texttt{PersistentWake}, with all quantities represented by \texttt{Nat}. Its complete source, in \texttt{Proof.lean}, is:
+
+\begin{verbatim}
+import Lean
+
+namespace PersistentWake
+
+/-- Under the stated discrete model, selected persistent features fit in the maneuver budget. -/
+theorem feature_cost_le_budget (p c k B : Nat)
+    (feature_cell_bound : p <= c)
+    (cell_budget_bound : c * k <= B) :
+    p * k <= B := by
+  exact Nat.le_trans
+    (Nat.mul_le_mul_right k feature_cell_bound)
+    cell_budget_bound
+
+end PersistentWake
+\end{verbatim}
+
+Here \texttt{Nat.mul\_le\_mul\_right} turns the feature-to-cell bound into the corresponding cost bound. \texttt{Nat.le\_trans} composes that result with the cell-to-budget bound. The displayed code uses the ASCII spelling \texttt{<=} for Lean's order notation; it states the same inequalities as the mathematical presentation above. The proof does not invoke automation or introduce additional axioms.
+
+\section{Examples \& Limitations}
+
+For $p=3$, $c=5$, $k=2$, and $B=12$, the hypotheses hold: $3\leq5$ and $5\cdot2=10\leq12$. The conclusion is $3\cdot2=6\leq12$. The bound can be tight: setting $p=c=3$, $k=2$, and $B=6$ gives $pk=ck=B$.
+
+The hypotheses matter. With $p=3$, $c=2$, $k=1$, and $B=2$, the cell cost fits the budget but the feature cost does not; the missing premise is $p\leq c$. Conversely, $p=c=1$, $k=1$, and $B=0$ satisfies the feature-to-cell bound but not the cell-budget bound, and the conclusion fails.
+
+The conclusion does not imply its premises. For example, $p=3$, $c=2$, $k=0$, and $B=0$ satisfies $pk\leq B$ despite $p>c$. More generally, the theorem does not address heterogeneous costs, time-dependent persistence, uncertainty, or the derivation of $p\leq c$ and $ck\leq B$ from physical data.
+
+\section{Verification \& Reproducibility}
+
+Save the formalization shown above as \texttt{Proof.lean} in a Lean 4 project. The direct check is \texttt{lake env lean Proof.lean}. Run \texttt{lake build} as a project build check when \texttt{Proof.lean} is included in the project's configured build targets; whether a bare \texttt{lake build} checks that file depends on the project configuration. A successful check confirms that Lean accepts the stated theorem under the installed Lean 4 toolchain. The displayed proof contains zero \texttt{sorry} placeholders. No claim of an executed build is needed for the mathematical argument.
+
+\section{References}
+
+\begin{thebibliography}{9}
+
+\bibitem{lean4}
+Leonardo de Moura and Sebastian Ullrich,
+``The Lean 4 Theorem Prover and Programming Language,''
+in \emph{Automated Deduction---CADE 28},
+Lecture Notes in Computer Science, vol.~12699,
+Springer, 2021.
+
+\bibitem{concrete}
+Ronald L. Graham, Donald E. Knuth, and Oren Patashnik,
+\emph{Concrete Mathematics: A Foundation for Computer Science},
+2nd ed., Addison-Wesley, 1994.
+
+\end{thebibliography}
+
+\end{document}
